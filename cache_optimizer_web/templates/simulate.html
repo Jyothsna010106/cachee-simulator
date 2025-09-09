@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cache Simulator - App Cache Optimizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .app-icon {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .app-icon:hover {
+            transform: scale(1.05);
+        }
+        .cache-slot {
+            transition: all 0.5s ease;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        .fade-out {
+            animation: fadeOut 0.5s ease-out;
+        }
+        .slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0; transform: scale(0.8); }
+        }
+        @keyframes slideIn {
+            from { transform: translateX(-100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+        .log-entry {
+            animation: slideIn 0.3s ease-out;
+        }
+        .dark-mode {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        .dark-mode .bg-white {
+            background-color: #2d3748 !important;
+            color: white;
+        }
+        .dark-mode .text-gray-800 {
+            color: #e2e8f0 !important;
+        }
+        .dark-mode .text-gray-600 {
+            color: #cbd5e0 !important;
+        }
+        .dark-mode .border-gray-200 {
+            border-color: #4a5568 !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <!-- Header -->
+    <div class="bg-white shadow-lg border-b-4 border-indigo-500">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <a href="/" class="text-indigo-600 hover:text-indigo-800 transition-colors">
+                        <i class="fas fa-arrow-left text-xl"></i>
+                    </a>
+                    <h1 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-mobile-alt mr-2 text-indigo-500"></i>
+                        Cache Simulator
+                    </h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="darkModeToggle" class="bg-gray-200 hover:bg-gray-300 rounded-full p-2 transition-colors">
+                        <i class="fas fa-moon text-gray-600"></i>
+                    </button>
+                    <button id="resetBtn" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-colors">
+                        <i class="fas fa-redo mr-2"></i>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 py-6">
+        <!-- Status Bar -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div class="flex flex-wrap items-center justify-between">
+                <div class="flex items-center space-x-6">
+                    <div class="text-center">
+                        <div class="text-sm text-gray-600">Cache Capacity</div>
+                        <div class="text-2xl font-bold text-indigo-600" id="cacheCapacity">{{ cache_size }}</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-sm text-gray-600">Space Used</div>
+                        <div class="text-2xl font-bold text-green-600">
+                            <span id="cacheUsed">0</span>/<span id="cacheMax">{{ cache_size }}</span>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-sm text-gray-600">Algorithm</div>
+                        <div class="text-2xl font-bold text-purple-600" id="algorithmDisplay">{{ algorithm.upper() }}</div>
+                    </div>
+                </div>
+                <div class="flex-1 max-w-md ml-6">
+                    <div class="text-sm text-gray-600 mb-2">Cache Usage</div>
+                    <div class="bg-gray-200 rounded-full h-4 overflow-hidden">
+                        <div id="progressBar" class="progress-bar bg-gradient-to-r from-green-400 to-blue-500 h-full rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Cache Visualization -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-memory mr-2 text-blue-500"></i>
+                        Cache Contents
+                    </h2>
+                    <div id="cacheVisualization" class="grid grid-cols-2 gap-4 min-h-[200px]">
+                        <!-- Cache slots will be populated here -->
+                    </div>
+                </div>
+
+                <!-- App Launcher -->
+                <div class="bg-white rounded-xl shadow-lg p-6 mt-6">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-th-large mr-2 text-green-500"></i>
+                        App Launcher
+                    </h2>
+                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                        <div class="app-icon bg-gradient-to-br from-pink-400 to-red-500 text-white rounded-xl p-4 text-center" data-app="Instagram">
+                            <i class="fab fa-instagram text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Instagram</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl p-4 text-center" data-app="YouTube">
+                            <i class="fab fa-youtube text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">YouTube</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-green-400 to-green-600 text-white rounded-xl p-4 text-center" data-app="WhatsApp">
+                            <i class="fab fa-whatsapp text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">WhatsApp</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-blue-400 to-blue-600 text-white rounded-xl p-4 text-center" data-app="Facebook">
+                            <i class="fab fa-facebook text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Facebook</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-purple-400 to-purple-600 text-white rounded-xl p-4 text-center" data-app="Discord">
+                            <i class="fab fa-discord text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Discord</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-yellow-400 to-orange-500 text-white rounded-xl p-4 text-center" data-app="Snapchat">
+                            <i class="fab fa-snapchat text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Snapchat</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-indigo-400 to-indigo-600 text-white rounded-xl p-4 text-center" data-app="Twitter">
+                            <i class="fab fa-twitter text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Twitter</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-green-500 to-teal-600 text-white rounded-xl p-4 text-center" data-app="Spotify">
+                            <i class="fab fa-spotify text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Spotify</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-gray-600 to-gray-800 text-white rounded-xl p-4 text-center" data-app="Netflix">
+                            <i class="fas fa-film text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Netflix</div>
+                        </div>
+                        <div class="app-icon bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-xl p-4 text-center" data-app="Zoom">
+                            <i class="fas fa-video text-2xl mb-2"></i>
+                            <div class="text-xs font-semibold">Zoom</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Activity Log -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-list-alt mr-2 text-purple-500"></i>
+                        Activity Log
+                    </h2>
+                    <div id="activityLog" class="space-y-2 max-h-64 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-4">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            Click an app to start!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Statistics -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-chart-bar mr-2 text-orange-500"></i>
+                        Performance Stats
+                    </h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center p-4 bg-green-50 rounded-lg">
+                            <div class="text-2xl font-bold text-green-600" id="quickResponses">0</div>
+                            <div class="text-sm text-gray-600">Quick Responses</div>
+                            <div class="text-xs text-gray-500">(Cache Hits)</div>
+                        </div>
+                        <div class="text-center p-4 bg-red-50 rounded-lg">
+                            <div class="text-2xl font-bold text-red-600" id="slowFetches">0</div>
+                            <div class="text-sm text-gray-600">Slow Fetches</div>
+                            <div class="text-xs text-gray-500">(Cache Misses)</div>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-center p-4 bg-blue-50 rounded-lg">
+                        <div class="text-xl font-bold text-blue-600" id="hitRate">0%</div>
+                        <div class="text-sm text-gray-600">Cache Hit Rate</div>
+                    </div>
+                </div>
+
+                <!-- Fun Facts -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-lightbulb mr-2 text-yellow-500"></i>
+                        Did You Know?
+                    </h2>
+                    <div id="funFact" class="text-gray-600 text-sm leading-relaxed">
+                        Cache memory is like your phone's recent apps - it keeps frequently used data close for faster access!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        // Initialize the simulation
+        const cacheSize = {{ cache_size }};
+        const algorithm = "{{ algorithm }}";
+        
+        // Initialize cache visualization
+        initializeCacheVisualization(cacheSize);
+        
+        // Initialize the cache on the backend
+        initializeCache(cacheSize, algorithm);
+    </script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+from flask import Flask, render_template, request, jsonify
+from cache_algorithms import LRUCache, LFUCache
+import json
+
+app = Flask(__name__)
+
+# Global cache instances
+cache_instances = {}
+
+@app.route('/')
+def home():
+    """Home page for selecting cache configuration"""
+    return render_template('index.html')
+
+@app.route('/simulate')
+def simulate():
+    """Main simulation page"""
+    cache_size = request.args.get('size', 4, type=int)
+    algorithm = request.args.get('algorithm', 'lru')
+    return render_template('simulate.html', cache_size=cache_size, algorithm=algorithm)
+
+@app.route('/api/init_cache', methods=['POST'])
+def init_cache():
+    """Initialize a new cache instance"""
+    data = request.json
+    cache_size = data.get('size', 4)
+    algorithm = data.get('algorithm', 'lru')
+    session_id = data.get('session_id', 'default')
+    
+    if algorithm == 'lru':
+        cache_instances[session_id] = LRUCache(cache_size)
+    else:
+        cache_instances[session_id] = LFUCache(cache_size)
+    
+    return jsonify({
+        'status': 'success',
+        'cache_size': cache_size,
+        'algorithm': algorithm,
+        'session_id': session_id
+    })
+
+@app.route('/api/access_app', methods=['POST'])
+def access_app():
+    """Access an app and update cache"""
+    data = request.json
+    app_name = data.get('app_name')
+    session_id = data.get('session_id', 'default')
+    
+    if session_id not in cache_instances:
+        return jsonify({'error': 'Cache not initialized'}), 400
+    
+    cache = cache_instances[session_id]
+    result = cache.access(app_name)
+    
+    return jsonify({
+        'app_name': app_name,
+        'cache_hit': result['hit'],
+        'cache_state': result['cache_state'],
+        'evicted_app': result.get('evicted'),
+        'cache_usage': len(result['cache_state']),
+        'max_capacity': cache.capacity,
+        'message': result['message']
+    })
+
+@app.route('/api/get_cache_state', methods=['GET'])
+def get_cache_state():
+    """Get current cache state"""
+    session_id = request.args.get('session_id', 'default')
+    
+    if session_id not in cache_instances:
+        return jsonify({'error': 'Cache not initialized'}), 400
+    
+    cache = cache_instances[session_id]
+    return jsonify({
+        'cache_state': cache.get_state(),
+        'cache_usage': len(cache.get_state()),
+        'max_capacity': cache.capacity
+    })
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)
