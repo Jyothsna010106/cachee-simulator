@@ -21,8 +21,8 @@ const funFacts = [
 let currentFactIndex = 0;
 
 // Initialize cache visualization
-function initializeCacheVisualization(capacity) {
-    const container = document.getElementById('cacheVisualization');
+function initializeCacheVisualization(capacity, targetId = 'cacheVisualization') {
+    const container = document.getElementById(targetId);
     container.innerHTML = '';
     
     for (let i = 0; i < capacity; i++) {
@@ -66,18 +66,20 @@ async function initializeCache(size, algorithm) {
 document.addEventListener('DOMContentLoaded', function() {
     const appIcons = document.querySelectorAll('.app-icon');
     
-    appIcons.forEach(icon => {
-        icon.addEventListener('click', function() {
-            const appName = this.dataset.app;
-            accessApp(appName);
-            
-            // Add click animation
-            this.style.transform = 'scale(0.95)';
-            setTimeout(() => {
-                this.style.transform = 'scale(1)';
-            }, 150);
+    if (!window.compareMode) {
+        appIcons.forEach(icon => {
+            icon.addEventListener('click', function() {
+                const appName = this.dataset.app;
+                accessApp(appName);
+                
+                // Add click animation
+                this.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    this.style.transform = 'scale(1)';
+                }, 150);
+            });
         });
-    });
+    }
     
     // Dark mode toggle
     document.getElementById('darkModeToggle').addEventListener('click', toggleDarkMode);
@@ -113,8 +115,10 @@ async function accessApp(appName) {
 }
 
 // Update cache visualization
-function updateCacheVisualization(result) {
-    const slots = document.querySelectorAll('.cache-slot');
+function updateCacheVisualization(result, targetId = 'cacheVisualization') {
+    const container = document.getElementById(targetId);
+    if (!container) return;
+    const slots = container.querySelectorAll('.cache-slot');
     const cacheState = result.cache_state;
     
     // Clear all slots first

@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify
-from cache_algorithms import LRUCache, LFUCache
+from cache_algorithms import LRUCache, LFUCache, FIFOCache, RandomCache, ClockCache
 import json
 
 app = Flask(__name__)
@@ -17,7 +17,18 @@ def simulate():
     """Main simulation page"""
     cache_size = request.args.get('size', 4, type=int)
     algorithm = request.args.get('algorithm', 'lru')
-    return render_template('simulate.html', cache_size=cache_size, algorithm=algorithm)
+    compare = request.args.get('compare', default=0, type=int) == 1
+    algorithm2 = request.args.get('algorithm2', 'lfu')
+    cache_size2 = request.args.get('size2', cache_size, type=int)
+
+    return render_template(
+        'simulate.html',
+        cache_size=cache_size,
+        algorithm=algorithm,
+        compare=compare,
+        algorithm2=algorithm2,
+        cache_size2=cache_size2
+    )
 
 @app.route('/api/init_cache', methods=['POST'])
 def init_cache():
@@ -28,9 +39,17 @@ def init_cache():
     session_id = data.get('session_id', 'default')
     
     if algorithm == 'lru':
-        cache_instances[session_id] = LRUCache(cache_size)
+       cache_instances[session_id] = LRUCache(cache_size)
+    elif algorithm == 'lfu':
+       cache_instances[session_id] = LFUCache(cache_size)
+    elif algorithm == 'fifo':
+       cache_instances[session_id] = FIFOCache(cache_size)
+    elif algorithm == 'random':
+       cache_instances[session_id] = RandomCache(cache_size)
+    elif algorithm == 'clock':
+       cache_instances[session_id] = ClockCache(cache_size)
     else:
-        cache_instances[session_id] = LFUCache(cache_size)
+       return jsonify({'error': 'Unknown algorithm'}), 400
     
     return jsonify({
         'status': 'success',
