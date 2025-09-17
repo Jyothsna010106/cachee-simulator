@@ -39,7 +39,7 @@ function initializeCacheVisualization(capacity, targetId = 'cacheVisualization')
 }
 
 // Initialize cache on backend
-async function initializeCache(size, algorithm) {
+async function initializeCache(size, algorithm, hashStrategy) {
     try {
         const response = await fetch('/api/init_cache', {
             method: 'POST',
@@ -49,7 +49,8 @@ async function initializeCache(size, algorithm) {
             body: JSON.stringify({
                 size: size,
                 algorithm: algorithm,
-                session_id: sessionId
+                session_id: sessionId,
+                ...(algorithm === 'hashing' && hashStrategy ? { hash_strategy: hashStrategy } : {})
             })
         });
         

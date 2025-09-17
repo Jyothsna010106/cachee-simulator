@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify
-from cache_algorithms import LRUCache, LFUCache, FIFOCache, RandomCache, ClockCache
+from cache_algorithms import LRUCache, LFUCache, FIFOCache, RandomCache, ClockCache, HashingCache
 import json
 
 app = Flask(__name__)
@@ -17,17 +17,21 @@ def simulate():
     """Main simulation page"""
     cache_size = request.args.get('size', 4, type=int)
     algorithm = request.args.get('algorithm', 'lru')
+    hash_strategy = request.args.get('hash_strategy', 'direct')
     compare = request.args.get('compare', default=0, type=int) == 1
     algorithm2 = request.args.get('algorithm2', 'lfu')
     cache_size2 = request.args.get('size2', cache_size, type=int)
+    hash_strategy2 = request.args.get('hash_strategy2', 'direct')
 
     return render_template(
         'simulate.html',
         cache_size=cache_size,
         algorithm=algorithm,
+        hash_strategy=hash_strategy,
         compare=compare,
         algorithm2=algorithm2,
-        cache_size2=cache_size2
+        cache_size2=cache_size2,
+        hash_strategy2=hash_strategy2
     )
 
 @app.route('/api/init_cache', methods=['POST'])
@@ -36,6 +40,7 @@ def init_cache():
     data = request.json
     cache_size = data.get('size', 4)
     algorithm = data.get('algorithm', 'lru')
+    hash_strategy = data.get('hash_strategy', 'direct')
     session_id = data.get('session_id', 'default')
     
     if algorithm == 'lru':
@@ -48,6 +53,11 @@ def init_cache():
        cache_instances[session_id] = RandomCache(cache_size)
     elif algorithm == 'clock':
        cache_instances[session_id] = ClockCache(cache_size)
+    elif algorithm == 'hashing':
+       # Enforce hash strategy selection
+       if not hash_strategy or hash_strategy not in ['direct', 'linear', 'quadratic', 'double']:
+           return jsonify({'error': 'hash_strategy is required for hashing and must be one of direct, linear, quadratic, double'}), 400
+       cache_instances[session_id] = HashingCache(cache_size, strategy=hash_strategy)
     else:
        return jsonify({'error': 'Unknown algorithm'}), 400
     
@@ -55,6 +65,7 @@ def init_cache():
         'status': 'success',
         'cache_size': cache_size,
         'algorithm': algorithm,
+        'hash_strategy': hash_strategy,
         'session_id': session_id
     })
 

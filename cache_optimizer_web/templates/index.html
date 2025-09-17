@@ -152,6 +152,8 @@
         let selectedCacheSize = 4;
         let selectedAlgorithm = 'lru';
         let selectedAlgorithmB = 'lfu';
+        let selectedHashStrategyA = '';
+        let selectedHashStrategyB = '';
 
         function showStep(idx) {
             steps.forEach((step, i) => {
@@ -228,6 +230,13 @@
                 icon: 'fas fa-stopwatch',
                 desc: 'Gives apps a second chance before removal.',
                 preview: '<svg width="60" height="30"><circle cx="30" cy="15" r="12" fill="#34d399"/><path d="M30 15 L30 5" stroke="#059669" stroke-width="3"/></svg>'
+            },
+            {
+                key: 'hashing',
+                name: 'Hashing',
+                icon: 'fas fa-hashtag',
+                desc: 'Direct-mapped: each app goes to a hash slot; replacement on collision.',
+                preview: '<svg width="60" height="30"><rect x="10" y="8" width="12" height="14" fill="#60a5fa"/><rect x="26" y="8" width="12" height="14" fill="#3b82f6"/><rect x="42" y="8" width="12" height="14" fill="#1d4ed8"/></svg>'
             }
         ];
         const algoCarouselA = document.getElementById('algoCarouselA');
@@ -255,11 +264,14 @@
         function renderBothCarousels() {
             renderAlgoCards(algoCarouselA, selectedAlgorithm, (key, desc) => {
                 selectedAlgorithm = key;
+                // Reset strategy selection when switching off hashing
+                if (selectedAlgorithm !== 'hashing') selectedHashStrategyA = '';
                 algoDescA.textContent = desc;
                 renderBothCarousels();
             });
             renderAlgoCards(algoCarouselB, selectedAlgorithmB, (key, desc) => {
                 selectedAlgorithmB = key;
+                if (selectedAlgorithmB !== 'hashing') selectedHashStrategyB = '';
                 algoDescB.textContent = desc;
                 renderBothCarousels();
             });
@@ -280,14 +292,76 @@
             const on = compareToggle.checked;
             algoBContainer.classList.toggle('hidden', !on);
         });
+        // Inject hashing strategy controls when hashing selected
+        function ensureHashingControls() {
+            const containerA = document.getElementById('algoDescA');
+            const containerB = document.getElementById('algoDescB');
+            const selectorHtml = (which) => `
+                <div class="mt-2 text-xs">
+                    <div class="inline-flex items-center px-3 py-2 rounded-lg bg-gray-800 text-white shadow-sm border border-gray-900">
+                        <span class="font-semibold">Hashing strategy:</span>
+                        <select id="hashStrategy${which}" class="ml-2 rounded px-2 py-1 text-xs bg-gray-700 text-white border border-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-400" required>
+                            <option value="" disabled selected>Select strategy</option>
+                            <option value="direct">Direct-mapped</option>
+                            <option value="linear">Linear probing</option>
+                            <option value="quadratic">Quadratic probing</option>
+                            <option value="double">Double hashing</option>
+                        </select>
+                    </div>
+                </div>`;
+            // A
+            if (selectedAlgorithm === 'hashing') {
+                if (!document.getElementById('hashStrategyA')) {
+                    containerA.insertAdjacentHTML('beforeend', selectorHtml('A'));
+                    if (selectedHashStrategyA) document.getElementById('hashStrategyA').value = selectedHashStrategyA;
+                    document.getElementById('hashStrategyA').addEventListener('change', (e) => {
+                        selectedHashStrategyA = e.target.value;
+                    });
+                }
+            } else if (document.getElementById('hashStrategyA')) {
+                document.getElementById('hashStrategyA').parentElement.remove();
+            }
+            // B
+            if (selectedAlgorithmB === 'hashing') {
+                if (!document.getElementById('hashStrategyB')) {
+                    containerB.insertAdjacentHTML('beforeend', selectorHtml('B'));
+                    if (selectedHashStrategyB) document.getElementById('hashStrategyB').value = selectedHashStrategyB;
+                    document.getElementById('hashStrategyB').addEventListener('change', (e) => {
+                        selectedHashStrategyB = e.target.value;
+                    });
+                }
+            } else if (document.getElementById('hashStrategyB')) {
+                document.getElementById('hashStrategyB').parentElement.remove();
+            }
+        }
+
+        // Recreate controls when rendering
+        const _renderBoth = renderBothCarousels;
+        renderBothCarousels = function() {
+            _renderBoth();
+            ensureHashingControls();
+        }
+        renderBothCarousels();
+
         // Start simulation
         document.getElementById('startSimulation').onclick = function() {
-            window.location.href = `/simulate?size=${selectedCacheSize}&algorithm=${selectedAlgorithm}`;
+            if (selectedAlgorithm === 'hashing' && !selectedHashStrategyA) {
+                alert('Please select a hashing strategy.');
+                return;
+            }
+            const stratParam = selectedAlgorithm === 'hashing' ? `&hash_strategy=${encodeURIComponent(selectedHashStrategyA)}` : '';
+            window.location.href = `/simulate?size=${selectedCacheSize}&algorithm=${selectedAlgorithm}${stratParam}`;
         };
         // Start comparison mode
         document.getElementById('startComparison').onclick = function() {
             const other = selectedAlgorithmB;
-            window.location.href = `/simulate?size=${selectedCacheSize}&algorithm=${selectedAlgorithm}&compare=1&algorithm2=${other}&size2=${selectedCacheSize}`;
+            if ((selectedAlgorithm === 'hashing' && !selectedHashStrategyA) || (other === 'hashing' && !selectedHashStrategyB)) {
+                alert('Please select hashing strategies for all hashing algorithms.');
+                return;
+            }
+            const stratA = selectedAlgorithm === 'hashing' ? `&hash_strategy=${encodeURIComponent(selectedHashStrategyA)}` : '';
+            const stratB = other === 'hashing' ? `&hash_strategy2=${encodeURIComponent(selectedHashStrategyB)}` : '';
+            window.location.href = `/simulate?size=${selectedCacheSize}&algorithm=${selectedAlgorithm}&compare=1&algorithm2=${other}&size2=${selectedCacheSize}${stratA}${stratB}`;
         };
     </script>
 </body>

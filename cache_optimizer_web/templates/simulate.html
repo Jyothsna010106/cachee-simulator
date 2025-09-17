@@ -108,6 +108,9 @@
                     <div class="text-center">
                         <div class="text-sm text-gray-600">Algorithm</div>
                         <div class="text-2xl font-bold text-purple-600" id="algorithmDisplay">{{ algorithm.upper() }}</div>
+                        {% if algorithm == 'hashing' %}
+                        <div class="text-xs text-gray-500 mt-1">Strategy: {{ hash_strategy }}</div>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="flex-1 max-w-md ml-6">
@@ -311,6 +314,8 @@
                     Random: evicts a random entry when full.
                     {% elif algorithm == 'clock' %}
                     Clock (Second-Chance): gives items a second chance before eviction.
+                    {% elif algorithm == 'hashing' %}
+                    Hashing: strategy {{ hash_strategy }}.
                     {% endif %}
                 </div>
                 <div class="grid grid-cols-2 gap-4 mt-4">
@@ -386,6 +391,8 @@
                     Random: evicts a random entry when full.
                     {% elif algorithm2 == 'clock' %}
                     Clock (Second-Chance): gives items a second chance before eviction.
+                    {% elif algorithm2 == 'hashing' %}
+                    Hashing: strategy {{ hash_strategy2 }}.
                     {% endif %}
                 </div>
                 <div class="grid grid-cols-2 gap-4 mt-4">
@@ -515,14 +522,24 @@
         window.compareMode = compareMode;
         const cacheSize = {{ cache_size }};
         const algorithm = "{{ algorithm }}";
+        const hashStrategy = "{{ hash_strategy }}";
+        if (algorithm === 'hashing' && !hashStrategy) {
+            alert('Hashing strategy missing. Redirecting to home to choose one.');
+            window.location.href = '/';
+        }
         {% if compare %}
         const cacheSize2 = {{ cache_size2 }};
         const algorithm2 = "{{ algorithm2 }}";
+        const hashStrategy2 = "{{ hash_strategy2 }}";
+        if ((algorithm === 'hashing' && !hashStrategy) || (algorithm2 === 'hashing' && !hashStrategy2)) {
+            alert('Hashing strategy missing in compare mode. Redirecting to home.');
+            window.location.href = '/';
+        }
         {% endif %}
         
         if (!compareMode) {
             initializeCacheVisualization(cacheSize);
-            initializeCache(cacheSize, algorithm);
+            initializeCache(cacheSize, algorithm, hashStrategy);
 
             // Chart.js setup for single mode
             const hrCtx = document.getElementById('hitRateChart').getContext('2d');
@@ -589,18 +606,18 @@
             initializeCacheVisualization(cacheSize2, 'cacheVisualizationB');
 
             // Helper to call initialize with forced session
-            async function initWithSession(size, algo, sid) {
+            async function initWithSession(size, algo, sid, strat) {
                 await fetch('/api/init_cache', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ size, algorithm: algo, session_id: sid })
+                    body: JSON.stringify({ size, algorithm: algo, session_id: sid, ...(algo === 'hashing' ? { hash_strategy: strat } : {}) })
                 });
             }
 
             // Initialize both caches
             Promise.all([
-                initWithSession(cacheSize, algorithm, sessionA),
-                initWithSession(cacheSize2, algorithm2, sessionB)
+                initWithSession(cacheSize, algorithm, sessionA, hashStrategy),
+                initWithSession(cacheSize2, algorithm2, sessionB, hashStrategy2)
             ]).then(() => {
                 // Wire up shared app clicks
                 document.querySelectorAll('.app-icon').forEach(icon => {

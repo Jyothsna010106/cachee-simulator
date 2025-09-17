@@ -3,6 +3,116 @@ from typing import Dict, List, Any, Optional
 
 import random
 
+class HashingCache:
+    """Hash-based cache with selectable collision strategy.
+
+    Strategies supported:
+      - direct: direct-mapped (replace on collision)
+      - linear: open addressing with linear probing
+      - quadratic: open addressing with quadratic probing (c1=1, c2=3)
+      - double: open addressing with double hashing (secondary hash)
+    """
+
+    def __init__(self, capacity: int, strategy: str = 'direct'):
+        self.capacity = max(1, capacity)
+        self.strategy = strategy
+        self.slots: List[Optional[str]] = [None] * self.capacity
+        self.access_count = 0
+        self.hit_count = 0
+        self.miss_count = 0
+
+    def _h1(self, key: str) -> int:
+        return abs(hash(key)) % self.capacity
+
+    def _h2(self, key: str) -> int:
+        # Ensure non-zero step for double hashing
+        step = 1 + (abs(hash(key + '#salt')) % (self.capacity - 1)) if self.capacity > 1 else 1
+        return step
+
+    def _probe_sequence(self, key: str):
+        base = self._h1(key)
+        if self.strategy == 'direct':
+            yield base
+            return
+        elif self.strategy == 'linear':
+            for i in range(self.capacity):
+                yield (base + i) % self.capacity
+        elif self.strategy == 'quadratic':
+            c1, c2 = 1, 3
+            for i in range(self.capacity):
+                yield (base + c1 * i + c2 * i * i) % self.capacity
+        elif self.strategy == 'double':
+            step = self._h2(key)
+            for i in range(self.capacity):
+                yield (base + i * step) % self.capacity
+        else:
+            # Fallback to direct
+            yield base
+
+    def access(self, app_name: str) -> Dict[str, Any]:
+        self.access_count += 1
+        result: Dict[str, Any] = {
+            'hit': False,
+            'cache_state': [],
+            'evicted': None,
+            'message': ''
+        }
+
+        # Search for hit or insertion spot depending on strategy
+        found_index: Optional[int] = None
+        empty_index: Optional[int] = None
+        collided_index: Optional[int] = None
+
+        for idx in self._probe_sequence(app_name):
+            current = self.slots[idx]
+            if current == app_name:
+                found_index = idx
+                break
+            if current is None and empty_index is None:
+                empty_index = idx
+                # For open addressing we still check for hit earlier in sequence
+                if self.strategy == 'direct':
+                    break
+            elif current is not None and collided_index is None and self.strategy == 'direct':
+                collided_index = idx
+                break
+
+        if found_index is not None:
+            self.hit_count += 1
+            result['hit'] = True
+            result['message'] = f"✅ Opened {app_name} (hash-{self.strategy} slot {found_index} – quick!)"
+        else:
+            self.miss_count += 1
+            if self.strategy == 'direct':
+                idx = collided_index if collided_index is not None else self._h1(app_name)
+                evicted = self.slots[idx]
+                if evicted is not None:
+                    result['evicted'] = evicted
+                    result['message'] = (
+                        f"❌ Opened {app_name} (slot {idx} occupied by {evicted} → replaced – Hashing direct)"
+                    )
+                else:
+                    result['message'] = f"✅ Opened {app_name} (placed in hash slot {idx})"
+                self.slots[idx] = app_name
+            else:
+                # Open addressing
+                if empty_index is None:
+                    # Table is full; evict at base index
+                    idx = self._h1(app_name)
+                    evicted = self.slots[idx]
+                    result['evicted'] = evicted
+                    result['message'] = (
+                        f"❌ Opened {app_name} (table full → replaced {evicted} at base slot {idx})"
+                    )
+                    self.slots[idx] = app_name
+                else:
+                    idx = empty_index
+                    result['message'] = f"✅ Opened {app_name} (placed via {self.strategy} probing at slot {idx})"
+                    self.slots[idx] = app_name
+
+        result['cache_state'] = [app for app in self.slots if app is not None]
+        return result
+
 class LRUCache:
     """Least Recently Used Cache Implementation"""
     
